@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stupně a radiány</title>
+<meta name="claude:search" content="Procvičování převodu úhlů mezi stupni a radiány oběma směry s náhodně generovaným zadáním. Žák odpovídá na vlastní klávesnici, radiány jako zlomek s π, vidí postup a úhel na jednotkové kružnici. Česky, tři úrovně, pro střední školu.">
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#14161a;--mut:#5d6470;--line:#d5d8de;--acc:#2a78d6;--ok:#0a7a3d;--bad:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101113;--card:#191919;--ink:#f0f1f3;--mut:#a3a9b4;--line:#383b42;--acc:#3987e5;--ok:#4cc77d;--bad:#ff8a80;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:460px;margin:0 auto;padding:12px}
+h1{font-size:1.25rem;margin:4px 0 10px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:46px;cursor:pointer;touch-action:manipulation}
+button.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<style>.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+svg{display:block;margin:0 auto;width:130px;height:130px}
+.q{display:flex;align-items:center;justify-content:center;gap:12px;font-size:2rem;font-weight:700;margin-top:6px}
+.frac{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;gap:4px}
+.num{display:flex;align-items:center;gap:4px}
+.q .box{min-width:3.2em;min-height:46px;padding:0 6px;font-size:1.5rem;font-weight:700;border:2px solid var(--line)}
+.q .box.act{border-color:var(--acc)}
+.bar{height:3px;align-self:stretch;background:var(--ink);border-radius:2px}</style>
+<h1>Převody: stupně a radiány</h1>
+<style>.dirs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:8px}[hidden]{display:none!important}
+.q .box#g{min-width:4.2em}</style>
+<div class="dirs" id="dirs">
+  <button data-m="rad" class="on">° → rad</button>
+  <button data-m="deg">rad → °</button>
+  <button data-m="mix">Mix</button>
+</div>
+<div class="levels" id="levels">
+  <button data-l="1" class="on">Lehké</button>
+  <button data-l="2">Střední</button>
+  <button data-l="3">Těžké</button>
+</div>
+<div class="card">
+  <svg id="circle" viewBox="-60 -60 120 120" aria-hidden="true"></svg>
+  <div class="q">
+    <span id="left"></span><span>=</span>
+    <span class="frac" id="ansRad">
+      <span class="num"><button class="box act" id="n" aria-label="čitatel"></button><span>π</span></span>
+      <span class="bar"></span>
+      <button class="box" id="d" aria-label="jmenovatel"></button>
+    </span>
+    <span class="num" id="ansDeg" hidden><button class="box act" id="g" aria-label="stupně"></button><span>°</span></span>
+  </div>
+</div>
+
+<style>.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pad button{font-size:1.3rem}
+.actions{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px}
+#msg{font-weight:650;margin:10px 2px 4px;min-height:1.5em}#how{margin:0 2px;color:var(--mut)}
+#score{margin:8px 2px;color:var(--mut)}</style>
+<div class="pad" id="pad"></div>
+<div class="actions">
+  <button class="on" id="go">Zkontrolovat</button>
+  <button id="show">Řešení</button>
+</div>
+<div id="msg" aria-live="polite"></div>
+<p id="how">Jmenovatel 1 nemusíš psát.</p>
+<div id="score"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const gcd=(a,b)=>b?gcd(b,a%b):Math.abs(a);
+const M=v=>String(v).replace('-','−');
+let mode='rad', dir='rad', level=1, deg=null, val={n:'',d:'',g:''}, act='n', solved=0, done=0, streak=0, closed=false, counted=false;
+
+function pool(){
+  if(level===1)return[30,45,60,90,120,180,270,360];
+  const out=[];
+  if(level===2){for(let a=15;a<=360;a+=15)out.push(a)}
+  else for(let a=-720;a<=720;a+=5)if(a)out.push(a);
+  return out;
+}
+const answer=()=>{const k=gcd(deg,180);return[deg/k,180/k]};
+function circle(){
+  const t=deg*Math.PI/180, r=46, x=r*Math.cos(t), y=-r*Math.sin(t);
+  const full=Math.abs(deg)>=360, part=deg%360, p=part*Math.PI/180;
+  const arc=full?'<circle r="18" fill="none" stroke="var(--acc)" stroke-width="3"/>':'';
+  const sweep=part?`<path d="M18 0A18 18 0 ${Math.abs(part)>180?1:0} ${part>0?0:1} ${18*Math.cos(p)} ${-18*Math.sin(p)}" fill="none" stroke="var(--acc)" stroke-width="3"/>`:'';
+  $('circle').innerHTML=`<circle r="${r}" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M-56 0H56M0-56V56" stroke="var(--line)"/><path d="M0 0H${r}" stroke="var(--mut)" stroke-width="2"/>${arc}${sweep}<path d="M0 0L${x} ${y}" stroke="var(--acc)" stroke-width="3"/><circle cx="${x}" cy="${y}" r="4" fill="var(--acc)"/>`;
+}
+function render(){
+  for(const k of ['n','d','g']){$(k).textContent=M(val[k]);$(k).classList.toggle('act',act===k&&!closed)}
+  $('go').textContent=closed?'Další úloha':'Zkontrolovat';
+  $('show').disabled=closed;
+  $('score').textContent=`Správně ${solved} z ${done} · v řadě ${streak}`;
+}
+const say=(t,c)=>{$('msg').textContent=t;$('msg').style.color=c?`var(${c})`:''};
+function next(){
+  let a;const p=pool();do{a=p[Math.floor(Math.random()*p.length)]}while(a===deg);
+  deg=a;closed=counted=false;
+  dir=mode==='mix'?(Math.random()<.5?'rad':'deg'):mode;
+  reset();show();say('');circle();render();
+}
+function reset(){val={n:'',d:'',g:''};act=dir==='rad'?'n':'g'}
+function show(){
+  const [n,d]=answer(), top=(n===1?'':n===-1?'−':M(n))+'π';
+  $('left').innerHTML=dir==='rad'?M(deg)+'°':d===1?top:`<span class="frac"><span>${top}</span><span class="bar"></span><span>${d}</span></span>`;
+  $('ansRad').hidden=dir!=='rad';$('ansDeg').hidden=dir==='rad';
+  $('how').textContent=dir==='rad'?'Jmenovatel 1 nemusíš psát.':'Napiš velikost úhlu ve stupních.';
+}
+function solution(){
+  const [n,d]=answer();
+  const res=(n===1?'π':n===-1?'−π':M(n)+'π')+(d===1?'':'/'+d);
+  $('how').textContent=dir==='rad'?`Postup: ${M(deg)}° · π/180° = ${M(deg)}π/180 = ${res}`:`Postup: ${res} · 180°/π = ${M(n)} · 180°${d===1?'':'/'+d} = ${M(deg)}°`;
+}
+function count(ok){
+  if(counted)return;counted=true;done++;
+  if(ok){solved++;streak++}else streak=0;
+}
+function check(){
+  if(closed)return next();
+  if(dir==='deg'){
+    if(val.g===''||val.g==='-'){say('Doplň počet stupňů.');return}
+    if(+val.g===deg){count(true);closed=true;say('✓ Správně!','--ok');solution()}
+    else{count(false);say('✗ Zkus to znovu.','--bad');$('how').textContent='Nápověda: místo π dosaď 180°.'}
+    render();return;
+  }
+  if(val.n===''||val.n==='-'){say('Doplň čitatel (číslo před π).');return}
+  const n=+val.n, d=val.d===''?1:+val.d;
+  if(d===0){say('Jmenovatel nesmí být nula.','--bad');return}
+  const [rn,rd]=answer();
+  if(n===rn&&d===rd){count(true);closed=true;say('✓ Správně!','--ok');solution()}
+  else if(n*rd===rn*d){say('Hodnota je správná, ale zlomek ještě zkrať.')}
+  else{count(false);say('✗ Zkus to znovu.','--bad');$('how').textContent='Nápověda: vynásob úhel zlomkem π/180° a zkrať.'}
+  render();
+}
+function key(k){
+  if(closed)return;
+  let v=val[act];
+  if(k==='⌫')v=v.slice(0,-1);
+  else if(k==='±'){if(act==='d')act='n';v=val[act].startsWith('-')?val[act].slice(1):'-'+val[act]}
+  else if(v.replace('-','').length<4)v+=k;
+  val[act]=v;say('');render();
+}
+for(const k of ['1','2','3','4','5','6','7','8','9','±','0','⌫']){
+  const b=document.createElement('button');b.textContent=k;
+  if(k==='⌫')b.setAttribute('aria-label','smazat');
+  if(k==='±')b.setAttribute('aria-label','změnit znaménko');
+  b.onclick=()=>key(k);$('pad').appendChild(b);
+}
+$('g').onclick=()=>{act='g';render()};
+$('n').onclick=()=>{act='n';render()};
+$('d').onclick=()=>{act='d';render()};
+$('go').onclick=check;
+$('show').onclick=()=>{const [n,d]=answer();count(false);val={n:String(n),d:String(d),g:String(deg)};closed=true;say('Řešení:');solution();render()};
+document.querySelectorAll('#levels button').forEach(btn=>btn.onclick=()=>{
+  level=+btn.dataset.l;
+  document.querySelectorAll('#levels button').forEach(x=>x.className=x===btn?'on':'');
+  next();
+});
+document.querySelectorAll('#dirs button').forEach(btn=>btn.onclick=()=>{
+  mode=btn.dataset.m;
+  document.querySelectorAll('#dirs button').forEach(x=>x.className=x===btn?'on':'');
+  next();
+});
+addEventListener('keydown',e=>{
+  if(/^\d$/.test(e.key))key(e.key);
+  else if(e.key==='Backspace')key('⌫');
+  else if(e.key==='-')key('±');
+  else if(e.key==='/'||e.key==='Tab'){e.preventDefault();if(dir==='rad')act=act==='n'?'d':'n';render()}
+  else if(e.key==='Enter'){e.preventDefault();check()}
+});
+next();
+</script>
+</body>
+</html>
